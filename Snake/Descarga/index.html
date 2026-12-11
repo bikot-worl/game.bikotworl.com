@@ -52,12 +52,12 @@
     <h1>SNAKE</h1>
     <div class="container">
         <div class="image-wrapper">
-            <img src="snake.png" class="banner-image">
+            <img src="snake.png" class="banner-image" alt="Snake banner">
             <div class="mini-preview" id="mini-gallery" onclick="abrirLightbox()">
-                <img src="1.jpg" class="active-mini">
-                <img src="2.jpg">
-                <img src="3.jpg">
-                <img src="4.jpg">
+                <img src="1.jpg" class="active-mini" alt="Vista previa 1">
+                <img src="2.jpg" alt="Vista previa 2">
+                <img src="3.jpg" alt="Vista previa 3">
+                <img src="4.jpg" alt="Vista previa 4">
             </div>
         </div>
         <div class="flip-container">
@@ -69,7 +69,7 @@
                     <i class="fas fa-gamepad"></i>&nbsp; JUEGA ONLINE
                 </div>
             </div>
-            <button class="flip-control" onclick="girarBoton()">
+            <button class="flip-control" onclick="girarBoton()" aria-label="Cambiar botón">
                 <i class="fas fa-sync-alt"></i>
             </button>
         </div>
@@ -80,7 +80,7 @@
     </div>
     <div id="lightbox" onclick="cambiarImagenLightbox(event)">
         <span class="close-lb" onclick="cerrarLightbox(event)">&times;</span>
-        <img id="img-zoom" src="">
+        <img id="img-zoom" src="" alt="Zoom">
         <p style="color:white; margin-top:15px; font-size:0.9em;">Toca para ver la siguiente</p>
     </div>
     <div id="modal-eula">
@@ -88,7 +88,7 @@
             <p style="font-weight: bold; color: #eee;">La descarga será inmediata.</p>
             <div style="display:flex; align-items:center; gap:10px; margin:20px 0; text-align: left;">
                 <input type="checkbox" id="check-eula" onchange="validarCheck()" style="transform: scale(1.3);">
-                <label style="font-size:0.85em;">Acepto los <a href="https://gatosauriocrackworl.com/Web/©" target="_blank" style="color:#EA7900;">acuerdos Eula</a></label>
+                <label for="check-eula" style="font-size:0.85em;">Acepto los <a href="https://gatosauriocrackworl.com/Web/©" target="_blank" style="color:#EA7900;">acuerdos Eula</a></label>
             </div>
             <button id="btn-continuar" class="btn-action" onclick="irAPromo()">CONTINUAR</button>
             <p onclick="cerrarTodo()" style="margin-top:20px; font-size:0.75em; cursor:pointer; color:#666;">Cancelar</p>
@@ -98,9 +98,9 @@
         <div class="modal-content">
             <p id="game-name" style="color:#EA7900; font-weight:bold; margin-bottom: 5px;">BUSCAMINAS</p>
             <div class="promo-slider" onclick="irALinkAnuncio()">
-                <img src="Buscaminas.png" class="promo-img active">
-                <img src="tetris.png" class="promo-img">
-                <img src="Aleatory.png" class="promo-img">
+                <img src="Buscaminas.png" class="promo-img active" alt="Buscaminas">
+                <img src="tetris.png" class="promo-img" alt="Tetris">
+                <img src="Aleatory.png" class="promo-img" alt="Aleatory">
                 <div class="click-circle"></div>
                 <div class="hand-pointer"><i class="fas fa-mouse-pointer"></i></div>
             </div>
@@ -109,7 +109,42 @@
             <p style="font-size: 0.65em; color: #555; margin-top: 15px; font-weight: bold;">© 2025-2026 Gatosauriocrack</p>
         </div>
     </div>
+
+    <!-- SDK compat de Firebase para mantener compatibilidad con scripts tradicionales -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
     <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAlILlcaZIx6USvZRRsqGGDfCE9Um5Ckxg",
+            authDomain: "bikotgame.firebaseapp.com",
+            databaseURL: "https://bikotgame-default-rtdb.firebaseio.com",
+            projectId: "bikotgame",
+            storageBucket: "bikotgame.firebasestorage.app",
+            messagingSenderId: "828581080458",
+            appId: "1:828581080458:web:05c00bd1a30401f8c66c73",
+            measurementId: "G-ZS6JEJ497B"
+        };
+
+        let analytics = null;
+        try {
+            if (typeof firebase !== 'undefined') {
+                const app = firebase.initializeApp(firebaseConfig);
+                if (typeof firebase.analytics === 'function') {
+                    analytics = firebase.analytics(app);
+                }
+            }
+        } catch (err) {
+            console.warn("Firebase no inicializado en esta vista:", err);
+        }
+
+        function logFirebaseEvent(eventName, params = {}) {
+            try {
+                if (analytics && typeof analytics.logEvent === 'function') {
+                    analytics.logEvent(eventName, params);
+                }
+            } catch (_) {}
+        }
+
         const miniImgs = document.querySelectorAll('#mini-gallery img');
         let currentIdx = 0;
         setInterval(() => {
@@ -117,17 +152,24 @@
             currentIdx = (currentIdx + 1) % miniImgs.length;
             miniImgs[currentIdx].classList.add('active-mini');
         }, 3000);
+
         function abrirLightbox() {
             const lb = document.getElementById('lightbox');
             document.getElementById('img-zoom').src = miniImgs[currentIdx].src;
             lb.style.display = 'flex';
         }
+
         function cambiarImagenLightbox(e) {
-            if(e.target.className === 'close-lb') return;
+            if (e.target.classList.contains('close-lb')) return;
             currentIdx = (currentIdx + 1) % miniImgs.length;
             document.getElementById('img-zoom').src = miniImgs[currentIdx].src;
         }
-        function cerrarLightbox(e) { e.stopPropagation(); document.getElementById('lightbox').style.display = 'none'; }
+
+        function cerrarLightbox(e) {
+            if (e) e.stopPropagation();
+            document.getElementById('lightbox').style.display = 'none';
+        }
+
         const btnInner = document.getElementById('main-button');
         const mEula = document.getElementById('modal-eula');
         const mPromo = document.getElementById('modal-promo');
@@ -135,34 +177,75 @@
         const btnCont = document.getElementById('btn-continuar');
         const imgsP = document.querySelectorAll('.promo-img');
         const nombres = ["BUSCAMINAS", "TETRIS", "ALEATORY"];
-        const links = ['https://gatosauriocrackworl.com/Buscaminas/descargar', 'https://gatosauriocrackworl.com/Tetris/descargar', 'https://Gatosauriocrackworl.com/Aleatory/descargar'];
+        const links = [
+            'https://gatosauriocrackworl.com/Buscaminas/descargar',
+            'https://gatosauriocrackworl.com/Tetris/descargar',
+            'https://gatosauriocrackworl.com/Aleatory/descargar'
+        ];
         let currentPromoIdx = 0;
-        function girarBoton() { btnInner.classList.toggle('flipped'); }
-        function abrirEula() { mEula.style.display = 'flex'; }
-        function cerrarTodo() { mEula.style.display = 'none'; mPromo.style.display = 'none'; }
-        function validarCheck() { check.checked ? btnCont.classList.add('active') : btnCont.classList.remove('active'); }
-        function irALinkAnuncio() { window.open(links[currentPromoIdx]); }
+        let promoSliderInterval = null;
+        let countdownInterval = null;
+
+        function girarBoton() {
+            btnInner.classList.toggle('flipped');
+        }
+
+        function abrirEula() {
+            mEula.style.display = 'flex';
+        }
+
+        function cerrarTodo() {
+            mEula.style.display = 'none';
+            mPromo.style.display = 'none';
+            if (promoSliderInterval) clearInterval(promoSliderInterval);
+            if (countdownInterval) clearInterval(countdownInterval);
+        }
+
+        function validarCheck() {
+            check.checked ? btnCont.classList.add('active') : btnCont.classList.remove('active');
+        }
+
+        function irALinkAnuncio() {
+            const gameName = nombres[currentPromoIdx];
+            logFirebaseEvent('click_promo_banner', { game: gameName });
+            window.open(links[currentPromoIdx], '_blank');
+        }
+
         function irAPromo() {
             if (!check.checked) return;
             mEula.style.display = 'none';
             mPromo.style.display = 'flex';
-            setInterval(() => {
+
+            if (promoSliderInterval) clearInterval(promoSliderInterval);
+            if (countdownInterval) clearInterval(countdownInterval);
+
+            promoSliderInterval = setInterval(() => {
                 imgsP[currentPromoIdx].classList.remove('active');
                 currentPromoIdx = (currentPromoIdx + 1) % imgsP.length;
                 imgsP[currentPromoIdx].classList.add('active');
                 document.getElementById('game-name').innerText = nombres[currentPromoIdx];
             }, 3000);
+
             let seg = 6;
-            const int = setInterval(() => {
+            document.getElementById('seg').innerText = seg;
+            document.getElementById('timer-text').style.visibility = 'visible';
+            const bf = document.getElementById('btn-descarga-final');
+            bf.classList.remove('active');
+            bf.innerText = "ESPERE...";
+            bf.onclick = null;
+
+            countdownInterval = setInterval(() => {
                 seg--;
                 document.getElementById('seg').innerText = seg;
                 if (seg <= 0) {
-                    clearInterval(int);
+                    clearInterval(countdownInterval);
                     document.getElementById('timer-text').style.visibility = 'hidden';
-                    const bf = document.getElementById('btn-descarga-final');
                     bf.classList.add('active');
                     bf.innerText = "DESCARGAR AHORA";
-                    bf.onclick = () => window.location.href = "https://gatosauriocrackworl.com/Web/Apk/snake1.5.apk";
+                    bf.onclick = () => {
+                        logFirebaseEvent('download_snake_apk', { version: '1.5' });
+                        window.location.href = "https://gatosauriocrackworl.com/Web/Apk/snake1.5.apk";
+                    };
                 }
             }, 1000);
         }
