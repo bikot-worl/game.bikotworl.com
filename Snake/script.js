@@ -184,8 +184,6 @@ async function sendRecordToServer(score, speed) {
 }
 
 const canvas = document.getElementById('gameCanvas');
-canvas.width = 500;
-canvas.height = 500;
 const ctx = canvas.getContext('2d');
 const scoreElement = document.getElementById('score');
 const highScoreElement = document.getElementById('highScore');
@@ -209,7 +207,7 @@ const closeInfoBtn = document.getElementById('closeInfoBtn');
 let currentUser = null;
 let gameSpeedName = 'Normal (Medio)';
 const tileCount = 25;
-const gridSize = canvas.width / tileCount;
+let gridSize = 20;
 let snake = [{ x: 12, y: 12 }];
 let food = { x: 5, y: 5 };
 let velocityX = 0;
@@ -508,11 +506,22 @@ function gameOver() {
 }
 
 function setupResponsiveControls() {
-    const isMobile = window.matchMedia('(max-width: 768px)').matches || ('ontouchstart' in window);
+    const isLargeScreen = window.matchMedia('(min-width: 769px)').matches;
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const showDesktopLayout = isLargeScreen && !isTouchDevice;
+
     const controlsContainer = document.querySelector('.controls-container') || document.querySelector('.controls') || document.getElementById('controls');
     let pcControlsFooter = document.getElementById('pcControlsFooter');
 
-    if (!isMobile) {
+    const targetSize = showDesktopLayout ? 650 : 375;
+    if (canvas.width !== targetSize || canvas.height !== targetSize) {
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+        gridSize = canvas.width / tileCount;
+        drawGame();
+    }
+
+    if (showDesktopLayout) {
         if (controlsContainer) {
             controlsContainer.style.display = 'none';
         }
@@ -528,7 +537,7 @@ function setupResponsiveControls() {
             const gameContainer = canvas.parentElement;
             gameContainer.appendChild(pcControlsFooter);
         }
-        pcControlsFooter.innerHTML = 'Controles en PC: Movimiento (Flechas / WASD) | Pausa (Espacio / P / Esc) | Salir al Menú (Enter en Pausa)';
+        pcControlsFooter.textContent = 'Controles en PC: Movimiento (Flechas / WASD) | Pausa (Espacio / P / Esc) | Salir al Menú (Enter en Pausa)';
         pcControlsFooter.style.display = 'block';
     } else {
         if (controlsContainer) {
@@ -626,5 +635,11 @@ document.getElementById('btnClasificatoria').addEventListener('click', () => {
 
 btnInformacion.addEventListener('click', openInfoModal);
 closeInfoBtn.addEventListener('click', closeInfoModal);
+
+window.addEventListener('DOMContentLoaded', () => {
+    loadHighScore();
+    setupResponsiveControls();
+    drawGame();
+});
 
 window.addEventListener('resize', setupResponsiveControls);
