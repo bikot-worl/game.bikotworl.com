@@ -207,7 +207,7 @@ const closeInfoBtn = document.getElementById('closeInfoBtn');
 let currentUser = null;
 let gameSpeedName = 'Normal (Medio)';
 const tileCount = 25;
-let gridSize = 20;
+let gridSize = canvas.width / tileCount; // Corregido: se calcula siempre con el tamaño real del canvas
 let snake = [{ x: 12, y: 12 }];
 let food = { x: 5, y: 5 };
 let velocityX = 0;
@@ -517,9 +517,9 @@ function setupResponsiveControls() {
     if (canvas.width !== targetSize || canvas.height !== targetSize) {
         canvas.width = targetSize;
         canvas.height = targetSize;
-        gridSize = canvas.width / tileCount;
-        drawGame();
     }
+    gridSize = canvas.width / tileCount; // Corregido: se recalcula siempre
+    drawGame();
 
     if (showDesktopLayout) {
         if (controlsContainer) {
