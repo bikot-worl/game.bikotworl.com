@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🏆 Tabla de Récords Globales - Snake</title>
+    <title>Tabla de Récords Globales - Snake</title>
     <link rel="icon" type="image/png" href="snake.png">
     <link rel="apple-touch-icon" href="snake.png">
     <link rel="shortcut icon" href="snake.png">
@@ -151,7 +151,7 @@
     </style>
 </head>
 <body>
-    <h1>🐍 Tabla de Récords Globales 🏆</h1>
+    <h1>Tabla de Récords Globales</h1>
     <div id="filter-container">
         <label for="speedFilter">Filtrar por Velocidad:</label>
         <select id="speedFilter" onchange="filterAndDisplayRecords()">
@@ -176,7 +176,7 @@
         </tbody>
     </table>
     <p id="returnButtonContainer" style="margin-top: 20px; display:none;">
-        <a href="https://gatosauriocrackworl.com/snake" style="color: var(--color-naranja-principal); text-decoration: none; font-weight: bold;">← Volver al juego</a>
+        <a href="index.html" style="color: var(--color-naranja-principal); text-decoration: none; font-weight: bold;">← Volver al juego</a>
     </p>
     <script>
         const firebaseConfig = {
@@ -189,6 +189,12 @@
             appId: "1:828581080458:web:05c00bd1a30401f8c66c73",
             measurementId: "G-ZS6JEJ497B"
         };
+        if (typeof firebase === 'undefined' || !firebase.firestore) {
+            document.getElementById('message').textContent = 'Sin conexión a internet.';
+            document.getElementById('returnButtonContainer').style.display = 'block';
+            window.addEventListener('online', () => location.reload());
+            throw new Error('Sin conexión');
+        }
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
         const leaderboardCol = db.collection('leaderboard_snake_game');
@@ -196,7 +202,7 @@
         const messageElement = document.getElementById('message');
         const speedFilter = document.getElementById('speedFilter');
         let allRecords = []; 
-        const trophyEmojis = ['🏆', '🥈', '🥉']; 
+        const podiumColors = ['#ffd04a', '#cfd8dc', '#e0955a']; 
         function formatTimestamp(timestamp) {
             if (!timestamp || !timestamp.toDate) return 'N/A';
             const date = timestamp.toDate();
@@ -237,7 +243,8 @@
                 const speedCell = row.insertCell();
                 const dateCell = row.insertCell();
                 if (position <= 3) {
-                    posCell.innerHTML = trophyEmojis[index] + " " + position;
+                    posCell.textContent = position;
+                    posCell.style.color = podiumColors[index];
                 } else {
                     posCell.textContent = position;
                 }
@@ -273,7 +280,7 @@
                 console.error("Error al obtener récords de Firestore:", error);
                 let displayError = error.message;
                 if (error.code === 'failed-precondition') {
-                    displayError = `⚠️ La clasificación falló. Debes crear el índice compuesto en Firestore.`;
+                    displayError = `La clasificación falló. Debes crear el índice compuesto en Firestore.`;
                 }
                 messageElement.textContent = displayError;
             }

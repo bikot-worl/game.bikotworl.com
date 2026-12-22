@@ -221,28 +221,6 @@ body {
     background-color: var(--color-verde-seleccion);
     color: white;
 }
-#btnClasificatoria {
-    position: absolute;
-    top: 15px;
-    width: 70px;
-    height: 70px;
-    padding: 0;
-    margin: 0;
-    color: white;
-    border: none;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: all 0.1s;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    font-size: 0.9em; 
-    line-height: 1.2;
-    right: 15px; 
-    background-color: #00bcd4;
-    box-shadow: 0 4px #008c99;
-}
 #btnInformacion {
     position: absolute;
     top: 15px;
@@ -264,27 +242,14 @@ body {
     background-color: var(--color-azul-principal);
     box-shadow: 0 4px var(--color-sombra-azul);
 }
-#btnClasificatoria:active, #btnInformacion:active {
+#btnInformacion:active {
     box-shadow: 0 1px;
     transform: translateY(3px);
-}
-#btnClasificatoria span.emoji {
-    font-size: 2em;
-    line-height: 1;
-    margin-top: -5px;
 }
 #btnInformacion i {
     font-size: 1.5em;
     line-height: 1;
-    margin: 0;
-}
-#btnClasificatoria span.text {
-    font-size: 0.6em;
-    font-weight: normal;
-    margin-top: 5px;
-    padding: 2px 4px;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 3px;
+    margin-top: 0;
 }
 #btnInformacion span.text {
     display: none; 
@@ -428,15 +393,15 @@ body {
     color: var(--color-naranja-principal);
 }
 @media (min-width: 768px) {
-    #gameCanvas { width: min(500px, 94vw); height: auto; }
-    #scoreContainer, #mainControls { width: min(500px, 94vw); max-width: none; }
+    #gameCanvas { width: 500px; height: 500px; }
+    #scoreContainer, #mainControls { width: 500px; max-width: none; }
     #controls { width: 350px; }
     .control-btn { width: 110px; height: 110px; font-size: 2.5em; }
     #pauseButton { width: 75px; height: 75px; font-size: 2em; }
 }
 .buton-info {
     font-size: 2.5em;
-    margin-right: 0;
+    margin-right: 10px;
     line-height: 1;
     color: var(--color-blanco);
 }
@@ -448,7 +413,7 @@ body {
     font-size: 0.9em;
 }
 #infoModal .info-btn-action { 
-    display: flex; 
+    display: block; 
     width: 100%; 
     padding: 12px 20px; 
     margin: 15px 0; 
@@ -460,6 +425,7 @@ body {
     text-decoration: none; 
     box-shadow: 0 4px 0 #b85e00;
     cursor: pointer;
+    display: flex;
     align-items: center;
     justify-content: center;
 }
@@ -510,7 +476,6 @@ body {
     box-shadow: 0 1px var(--color-sombra-rojo) !important;
     transform: translateY(3px) !important;
 }
-
 .snk-alert-overlay {
     position: fixed;
     inset: 0;
@@ -608,3 +573,68 @@ body {
     60%  { transform: translateX(-50%) scale(1.2); }
     100% { transform: translateX(-50%) scale(1); }
 }
+
+#gameCanvas {
+    box-sizing: border-box;
+    width: min(375px, 94vw);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-width: 100%;
+    flex-shrink: 0;
+}
+#scoreContainer {
+    width: min(375px, 94vw);
+    max-width: none;
+}
+@media (min-width: 768px) {
+    #gameCanvas { width: min(500px, 94vw); height: auto; }
+    #scoreContainer { width: min(500px, 94vw); }
+}
+
+#reviveBtn {
+    width: 100%;
+    padding: 15px 20px;
+    margin-bottom: 15px;
+    font-size: 1.2em;
+    font-weight: bold;
+    font-family: inherit;
+    color: var(--color-blanco);
+    background-color: var(--color-verde-seleccion);
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 4px #2e7d32;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+#reviveBtn:active { transform: translateY(3px); box-shadow: 0 1px #2e7d32; }
+#reviveBtn:disabled { opacity: 0.55; cursor: default; }
+#reviveMessage { color: var(--color-naranja-claro); margin-bottom: 10px; }
+#reviveMessage:empty { display: none; }
+
+/* Mismo estilo que los botones de velocidad */
+#startModal #btnClasificatoria {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    width: 64px;
+    height: 60px;
+    padding: 0;
+    margin: 0;
+    font-family: inherit;
+    color: var(--color-fondo);
+    background-color: var(--color-naranja-principal);
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 4px var(--color-sombra-naranja);
+}
+#startModal #btnClasificatoria:active { transform: translateY(3px); box-shadow: 0 1px var(--color-sombra-naranja); }
+.rank-trophy { display: flex; }
+.rank-trophy svg { width: 28px; height: 28px; fill: currentColor; }
+.rank-label { font-size: 11px; font-weight: bold; line-height: 1; }
+#pendingStatus { color: #ffd04a; font-size: 0.85em; margin-bottom: 6px; }
+#pendingStatus:empty { display: none; }

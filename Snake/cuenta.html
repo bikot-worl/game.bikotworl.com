@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestión de cuenta · Snake / Bikot</title>
+<link rel="icon" href="snake.png">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c1117;--o:#EA7900;--t:#3dd6c6;--tx:#e8edf2;--mu:#93a1ae;--line:rgba(255,255,255,.1);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 80% 0,rgba(234,121,0,.18),transparent 45%),var(--bg);min-height:100vh;color:var(--tx);font:16px/1.6 'Chakra Petch',sans-serif;padding:24px 16px}
+main{max-width:720px;margin:auto}
+h1{color:var(--o);margin:0;line-height:1.2}h2{font-size:1.1rem;margin:0 0 10px}
+a{color:var(--t)}
+.card{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(10px);padding:20px;margin-top:16px}
+button{font:600 1rem 'Chakra Petch',sans-serif;padding:12px 18px;border-radius:10px;border:1px solid var(--o);background:var(--o);color:#111;cursor:pointer;margin:4px 4px 4px 0}
+button.ghost{background:none;color:var(--tx);border-color:var(--line)}
+button.danger{background:none;color:#ff6b6b;border-color:#ff6b6b}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+.user{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.user img{width:64px;height:64px;border-radius:50%;border:2px solid var(--o)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:.8rem;color:var(--mu);overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:0}
+dd{margin:0;text-align:right;font-family:'JetBrains Mono',monospace;color:var(--t);overflow-wrap:anywhere}
+dialog{background:#151c25;color:var(--tx);border:1px solid var(--line);border-radius:16px;max-width:400px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+input{width:100%;padding:10px;margin-bottom:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:1rem 'JetBrains Mono',monospace}
+[hidden]{display:none!important}
+#msg{color:var(--t);min-height:1.6em;margin:12px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Tu cuenta de Snake</h1>
+<p>Consulta, resetea o elimina tu cuenta y tus datos de Bikot.</p>
+<p id="msg" role="status">Cargando…</p>
+
+<section class="card" id="out" hidden>
+  <p>Inicia sesión con la misma cuenta de Google que usas en el juego.</p>
+  <button id="login">Iniciar sesión con Google</button>
+</section>
+
+<div id="in" hidden>
+  <section class="card">
+    <div class="user"><img id="photo" alt="" referrerpolicy="no-referrer"><div><strong id="name"></strong><div id="email"></div><div class="mono" id="uid"></div></div></div>
+    <button class="ghost" id="logout">Cerrar sesión</button>
+  </section>
+  <section class="card"><h2>Tus datos y récords</h2><dl id="data"></dl></section>
+  <section class="card">
+    <h2>Administrar tus datos</h2>
+    <button id="reset">Resetear récords y progreso</button>
+    <button class="danger" id="del">Eliminar mi cuenta y todos mis datos</button>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Eliminación de cuenta y datos</h2>
+  <p>App: <strong>Snake</strong> (com.bikot.snake.app). Desarrollador: <strong>Bikot</strong>.</p>
+  <p>Para eliminar tu cuenta, inicia sesión arriba, pulsa “Eliminar mi cuenta y todos mis datos” y confirma. Se borran de forma permanente tu perfil, alias, récords de Snake, Buscaminas y Juego Aleatorio, y tu cuenta de inicio de sesión (Firebase Authentication).</p>
+  <p>Los puntajes guardados solo en tu dispositivo se borran desde los ajustes del teléfono (Apps › Snake › Almacenamiento › Borrar datos) o los datos del sitio en tu navegador.</p>
+  <p>¿No puedes iniciar sesión? Escribe a <a href="mailto:bikot.games@gmail.com?subject=Eliminación%20de%20datos%20-%20Snake">bikot.games@gmail.com</a>. <a href="Privacy.html">Política de privacidad</a></p>
+</section>
+</main>
+
+<dialog id="dlg"><form method="dialog">
+  <h2 id="dt"></h2><p id="dx"></p>
+  <input id="di" autocomplete="off" aria-label="Palabra de confirmación">
+  <button value="ok" id="dok">Confirmar</button><button value="no" class="ghost">Cancelar</button>
+</form></dialog>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAlILlcaZIx6USvZRRsqGGDfCE9Um5Ckxg",
+  authDomain: "bikotgame.firebaseapp.com",
+  projectId: "bikotgame",
+  storageBucket: "bikotgame.firebasestorage.app",
+  messagingSenderId: "828581080458",
+  appId: "1:828581080458:web:05c00bd1a30401f8c66c73"
+};
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+const BOARDS = {leaderboard_snake_game:'Snake', leaderboard_buscaminas_game:'Buscaminas', leaderboard_aleatory_game:'Juego Aleatorio / Reflejos'};
+
+if (!window.firebase || !firebase.firestore) say('Sin conexión. Revisa tu internet y recarga la página.');
+else {
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore();
+const google = new firebase.auth.GoogleAuthProvider();
+const refs = uid => [db.collection('usernames').doc(uid), ...Object.keys(BOARDS).map(c => db.collection(c).doc(uid))];
+const fail = e => say('No se pudo completar: ' + (e.code || e.message) + '. Inténtalo de nuevo.');
+
+function ask(title, text, word) {
+  $('dt').textContent = title; $('dx').textContent = text;
+  const i = $('di'), ok = $('dok'), d = $('dlg');
+  i.value = ''; i.hidden = !word; ok.disabled = !!word;
+  i.oninput = () => ok.disabled = i.value.trim() !== word;
+  d.returnValue = ''; d.showModal();
+  return new Promise(r => d.onclose = () => r(d.returnValue === 'ok' && (!word || i.value.trim() === word)));
+}
+
+function row(label, value) {
+  const dt = document.createElement('dt'), dd = document.createElement('dd');
+  dt.textContent = label; dd.textContent = value;
+  $('data').append(dt, dd);
+}
+
+async function load(user) {
+  const [profile, ...boards] = await Promise.all(refs(user.uid).map(r => r.get()));
+  $('data').textContent = '';
+  const p = profile.data();
+  if (p) for (const [k, v] of Object.entries(p))
+    row(k === 'snakeHighscore' ? 'Récord en tu perfil' : k, v && v.toDate ? v.toDate().toLocaleString('es') : v);
+  else row('Perfil', 'Sin datos');
+  Object.values(BOARDS).forEach((n, i) => row(n, boards[i].exists ? (boards[i].data().score ?? 0) : 'Sin récord'));
+}
+
+function clearLocal() {
+  ['snakeHighScore','snakePendingRecords','snakeLastUid'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+}
+
+async function busy(fn) {
+  const all = document.querySelectorAll('#in button');
+  all.forEach(b => b.disabled = true);
+  try { await fn(); } catch (e) { fail(e); }
+  all.forEach(b => b.disabled = false);
+}
+
+auth.onAuthStateChanged(user => {
+  $('out').hidden = !!user; $('in').hidden = !user;
+  if (!user) { if ($('msg').textContent === 'Cargando…') say(''); return; }
+  say('');
+  $('photo').src = user.photoURL || 'snake.png';
+  $('name').textContent = user.displayName || 'Jugador';
+  $('email').textContent = user.email || '';
+  $('uid').textContent = 'UID: ' + user.uid;
+  load(user).catch(fail);
+});
+
+$('login').onclick = () => { say(''); auth.signInWithPopup(google).catch(fail); };
+$('logout').onclick = () => auth.signOut().then(() => say('Sesión cerrada.'));
+
+$('reset').onclick = async () => {
+  if (!await ask('¿Resetear tus récords?', 'Todos tus puntajes volverán a 0.')) return;
+  if (!await ask('Confirma otra vez', 'No se puede deshacer. Escribe RESETEAR.', 'RESETEAR')) return;
+  busy(async () => {
+    const user = auth.currentUser;
+    const snaps = await Promise.all(refs(user.uid).map(r => r.get()));
+    const batch = db.batch();
+    snaps.forEach((s, i) => { if (s.exists) batch.update(s.ref, i ? {score: 0} : {snakeHighscore: 0}); });
+    await batch.commit();
+    clearLocal(); await load(user); say('Récords reseteados.');
+  });
+};
+
+$('del').onclick = async () => {
+  if (!await ask('¿Eliminar tu cuenta?', 'Se borrarán tu cuenta y todos tus datos para siempre. Escribe ELIMINAR; después Google te pedirá confirmar tu identidad.', 'ELIMINAR')) return;
+  busy(async () => {
+    const user = auth.currentUser;
+    // Reautenticar antes de borrar nada evita dejar la cuenta a medias
+    await user.reauthenticateWithPopup(google);
+    await Promise.all(refs(user.uid).map(r => r.delete()));
+    try { await user.delete(); }
+    catch (e) {
+      if (e.code !== 'auth/requires-recent-login') throw e;
+      await user.reauthenticateWithPopup(google);
+      await user.delete();
+    }
+    clearLocal(); say('Tu cuenta y tus datos se eliminaron.');
+  });
+};
+}
+</script>
+</body>
+</html>

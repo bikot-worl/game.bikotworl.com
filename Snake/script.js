@@ -1,3 +1,45 @@
+(function () {
+    const queue = [];
+    let showing = false;
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function parse(message) {
+        const msg = String(message);
+        if (/^¡?Éxito|correctamente/i.test(msg)) {
+            const m = msg.match(/^¡Éxito!\s*Bienvenido\/a,\s*(.+?)\.\s*(Ahora.*)$/);
+            if (m) {
+                return { type: 'success', icon: 'fa-trophy', title: '¡Bienvenido/a!',
+                    html: `<span class="snk-alert-name">${esc(m[1])}</span><br>${esc(m[2])}` };
+            }
+            return { type: 'success', icon: 'fa-circle-check', title: '¡Listo!', html: esc(msg.replace(/^¡Éxito!\s*/, '')) };
+        }
+        if (/error|no está disponible|no hay sesión|no se pudo/i.test(msg)) {
+            return { type: 'error', icon: 'fa-triangle-exclamation', title: '¡Ups!', html: esc(msg) };
+        }
+        return { type: 'info', icon: 'fa-circle-info', title: 'Aviso', html: esc(msg) };
+    }
+
+    function next() {
+        if (showing || !queue.length) return;
+        showing = true;
+        const d = parse(queue.shift());
+        const overlay = document.createElement('div');
+        overlay.className = 'snk-alert-overlay';
+        overlay.innerHTML =
+            `<div class="snk-alert ${d.type}" role="alertdialog" aria-modal="true">
+                <div class="snk-alert-icon"><i class="fa-solid ${d.icon}"></i></div>
+                <h3 class="snk-alert-title">${d.title}</h3>
+                <p class="snk-alert-text">${d.html}</p>
+                <button class="snk-alert-btn" type="button">¡Genial!</button>
+            </div>`;
+        const close = () => { overlay.remove(); showing = false; next(); };
+        overlay.querySelector('.snk-alert-btn').addEventListener('click', close);
+        document.body.appendChild(overlay);
+    }
+
+    window.alert = function (message) { queue.push(message); next(); };
+})();
+
 const firebaseConfig = {
     apiKey: "AIzaSyAlILlcaZIx6USvZRRsqGGDfCE9Um5Ckxg",
     authDomain: "bikotgame.firebaseapp.com",
@@ -9,87 +51,166 @@ const firebaseConfig = {
     measurementId: "G-ZS6JEJ497B"
 };
 
-let auth;
-let db;
+// ---------- Conexión con Firebase (se reintenta cuando vuelve internet) ----------
+const FIREBASE_SDK = ['app', 'auth', 'firestore'].map(
+    (n) => `https://www.gstatic.com/firebasejs/10.14.1/firebase-${n}-compat.js`);
+const loadedScripts = new Set();
+let auth = null;
+let db = null;
 let FieldValue;
 let leaderboardCol;
 let usernamesCol;
 let isFirebaseConnected = false;
+let connecting = null;
 
-try {
-    firebase.initializeApp(firebaseConfig);
-    if (typeof firebase.analytics === 'function') {
-        firebase.analytics();
+function loadScript(src) {
+    if (loadedScripts.has(src)) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.onload = () => { loadedScripts.add(src); resolve(); };
+        el.onerror = () => { el.remove(); reject(new Error('Sin conexión')); };
+        document.head.appendChild(el);
+    });
+}
+
+function connectFirebase() {
+    if (isFirebaseConnected) return Promise.resolve(true);
+    if (!connecting) {
+        connecting = (async () => {
+            try {
+                for (const src of FIREBASE_SDK) await loadScript(src);
+                if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+                auth = firebase.auth();
+                db = firebase.firestore();
+                FieldValue = firebase.firestore.FieldValue;
+                leaderboardCol = db.collection('leaderboard_snake_game');
+                usernamesCol = db.collection('usernames');
+                isFirebaseConnected = true;
+                auth.onAuthStateChanged(onUserChanged);
+                return true;
+            } catch (e) {
+                return false;
+            } finally {
+                connecting = null;
+            }
+        })();
     }
-    auth = firebase.auth();
-    db = firebase.firestore();
-    FieldValue = firebase.firestore.FieldValue;
-    leaderboardCol = db.collection('leaderboard_snake_game');
-    usernamesCol = db.collection('usernames');
-    isFirebaseConnected = true;
-} catch (e) {
-    auth = {
-        currentUser: null,
-        onAuthStateChanged: (callback) => callback(null),
-        signOut: () => Promise.resolve(),
-        setPersistence: () => Promise.resolve()
-    };
-    db = null;
-    FieldValue = { serverTimestamp: () => new Date() };
-    leaderboardCol = null;
-    usernamesCol = null;
-    window.signInWithGoogle = () => alert("La conexión para iniciar sesión no está disponible.");
-    window.logout = () => alert("No hay sesión para cerrar.");
-    window.saveUserRecord = (score, speed) => {
-        showNotification(false);
-        return { success: false, message: "Sin conexión." };
-    };
-    window.updateSessionUI = (userEmail) => {
-        const statusElement = document.getElementById('sessionStatus');
-        statusElement.textContent = `Sesión: Desconectada (Offline)`;
-        statusElement.style.color = '#F44336';
-        document.getElementById('mainLoginButton').style.display = 'block';
-        document.getElementById('mainLogoutButton').style.display = 'none';
-    };
-    window.updateSessionUI(null);
+    return connecting;
 }
 
-if (isFirebaseConnected) {
-    window.saveUserRecord = async function (score, speedLevel) {
-        const user = auth.currentUser;
-        if (!user) {
-            return { success: false, message: "Debes iniciar sesión para guardar tu récord." };
-        }
-        const uid = user.uid;
-        const username = await getAliasFromUID(uid);
-        const leaderboardDocRef = leaderboardCol.doc(uid);
-        const leaderboardDoc = await leaderboardDocRef.get();
-        const currentHighscore = leaderboardDoc.exists ? (leaderboardDoc.data().score || 0) : 0;
+function onUserChanged(user) {
+    if (user) localStorage.setItem('snakeLastUid', user.uid);
+    else localStorage.removeItem('snakeLastUid');
+    updateSessionUI(user ? user.email : null);
+    if (user) flushPending();
+}
 
-        if (score < currentHighscore) {
-            showNotification(false);
-            return { success: false, message: "El puntaje no superó el récord actual." };
-        }
+// ---------- Récords pendientes de subir ----------
+const PENDING_KEY = 'snakePendingRecords';
+let flushing = false;
 
-        const recordData = {
-            uid: uid,
+function readPending() {
+    try { return JSON.parse(localStorage.getItem(PENDING_KEY)) || {}; }
+    catch (e) { return {}; }
+}
+
+function writePending(all) {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(all));
+    updatePendingLabel();
+}
+
+function currentUid() {
+    return (auth && auth.currentUser && auth.currentUser.uid) || localStorage.getItem('snakeLastUid');
+}
+
+function updatePendingLabel() {
+    const rec = readPending()[currentUid()];
+    const el = document.getElementById('pendingStatus');
+    el.textContent = rec && rec.offline ? `Récord de ${rec.score} pendiente de subir` : '';
+}
+
+// Guarda primero en el teléfono; así no se pierde aunque se cierre la app.
+function queueRecord(score, speed) {
+    const uid = currentUid();
+    if (!uid || score <= 0) return;
+    const all = readPending();
+    if (!all[uid] || score > all[uid].score) {
+        all[uid] = { score: score, speed: speed, offline: false };
+        writePending(all);
+    }
+}
+
+// Sube el récord solo si supera al que ya está en la clasificación.
+function uploadRecord(user, rec) {
+    const recordRef = leaderboardCol.doc(user.uid);
+    const userRef = usernamesCol.doc(user.uid);
+    return db.runTransaction(async (tx) => {
+        const current = await tx.get(recordRef);
+        const profile = await tx.get(userRef);
+        if (current.exists && rec.score <= (current.data().score || 0)) return false;
+        const username = (profile.exists && profile.data().displayName)
+            || user.displayName || user.email.split('@')[0];
+        tx.set(recordRef, {
+            uid: user.uid,
             username: username,
-            score: score,
-            speed: speedLevel,
+            score: rec.score,
+            speed: rec.speed,
             timestamp: FieldValue.serverTimestamp()
-        };
-
-        try {
-            await leaderboardDocRef.set(recordData, { merge: true });
-            await usernamesCol.doc(uid).set({ snakeHighscore: score }, { merge: true });
-            showNotification(true);
-            return { success: true };
-        } catch (error) {
-            showNotification(false);
-            return { success: false, message: "Error interno al guardar el récord." };
-        }
-    };
+        }, { merge: true });
+        tx.set(userRef, { snakeHighscore: rec.score }, { merge: true });
+        return true;
+    });
 }
+
+async function flushPending() {
+    const user = auth && auth.currentUser;
+    if (flushing || !user) return;
+    const rec = readPending()[user.uid];
+    if (!rec) return;
+    flushing = true;
+    let done = false;
+    try {
+        const uploaded = await uploadRecord(user, rec);
+        done = true;
+        const all = readPending();
+        if (all[user.uid] && all[user.uid].score <= rec.score) {
+            delete all[user.uid];
+            writePending(all);
+        }
+        showNotification(uploaded);
+        if (uploaded && rec.offline && !gameRunning) {
+            alert(`¡Éxito! Tu récord de ${rec.score} puntos ya se subió a la clasificación.`);
+        }
+    } catch (e) {
+        const all = readPending();
+        if (all[user.uid]) {
+            all[user.uid].offline = true;
+            writePending(all);
+        }
+    } finally {
+        flushing = false;
+    }
+    if (done && readPending()[user.uid]) flushPending();
+}
+
+async function retrySync() {
+    if (isFirebaseConnected && !readPending()[currentUid()]) return;
+    if (await connectFirebase()) {
+        flushPending();
+        return;
+    }
+    const all = readPending();
+    const rec = all[currentUid()];
+    if (rec && !rec.offline) {
+        rec.offline = true;
+        writePending(all);
+    }
+}
+
+window.addEventListener('online', retrySync);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) retrySync(); });
+setInterval(retrySync, 30000);
 
 const CLASIFICACION_URL = "https://game.bikotworl.com/Snake/Records.html?from=game";
 
@@ -108,9 +229,16 @@ function displayAuthMessage(message, isError) {
     authMessage.style.color = isError ? '#F44336' : '#4CAF50';
 }
 
+const IS_APP = typeof window.AndroidBridge !== 'undefined';
+
 async function signInWithGoogle() {
-    if (!isFirebaseConnected) {
+    if (!isFirebaseConnected && !(await connectFirebase())) {
         alert("La conexión para iniciar sesión no está disponible.");
+        return;
+    }
+    if (IS_APP) {
+        displayAuthMessage('Abriendo Google...', false);
+        window.AndroidBridge.signIn();
         return;
     }
     const provider = new firebase.auth.GoogleAuthProvider();
@@ -133,6 +261,28 @@ async function signInWithGoogle() {
     }
 }
 
+window.onNativeGoogleToken = async function (idToken) {
+    if (!(await connectFirebase())) {
+        displayAuthMessage('La conexión para iniciar sesión no está disponible.', true);
+        return;
+    }
+    try {
+        const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
+        const result = await auth.signInWithCredential(credential);
+        const user = result.user;
+        await initializeUserRecord(user);
+        closeAuthModal();
+        showNotification(true);
+        alert(`¡Éxito! Bienvenido/a, ${user.displayName || user.email.split('@')[0]}. Ahora tus récords se enviarán.`);
+    } catch (error) {
+        displayAuthMessage('Error al iniciar sesión (' + (error.code || 'desconocido') + ').', true);
+    }
+};
+
+window.onNativeGoogleError = function (message) {
+    displayAuthMessage(message || 'No se pudo iniciar sesión con Google.', true);
+};
+
 async function initializeUserRecord(user) {
     if (!isFirebaseConnected || !usernamesCol) return;
     const userDocRef = usernamesCol.doc(user.uid);
@@ -151,6 +301,8 @@ async function initializeUserRecord(user) {
 }
 
 function logout() {
+    if (!auth) return;
+    if (IS_APP) { window.AndroidBridge.signOut(); }
     auth.signOut()
     .then(() => {
         updateSessionUI(null);
@@ -174,13 +326,8 @@ async function getAliasFromUID(uid) {
         }
         return "Usuario Desconocido";
     } catch (e) {
-        return "Error al cargar alias";
+        return (auth.currentUser && auth.currentUser.displayName) || "Jugador";
     }
-}
-
-async function sendRecordToServer(score, speed) {
-    const result = await window.saveUserRecord(score, speed);
-    return result;
 }
 
 const canvas = document.getElementById('gameCanvas');
@@ -196,6 +343,8 @@ const exitButton = document.getElementById('exitButton');
 const finalScoreValueElement = document.getElementById('finalScoreValue');
 const finalHighScoreValueElement = document.getElementById('finalHighScoreValue');
 const playAgainBtn = document.getElementById('playAgainBtn');
+const reviveBtn = document.getElementById('reviveBtn');
+const reviveMessage = document.getElementById('reviveMessage');
 const sessionStatusElement = document.getElementById('sessionStatus');
 const notificationIcon = document.getElementById('notification-icon');
 const mainLoginButton = document.getElementById('mainLoginButton');
@@ -207,7 +356,7 @@ const closeInfoBtn = document.getElementById('closeInfoBtn');
 let currentUser = null;
 let gameSpeedName = 'Normal (Medio)';
 const tileCount = 25;
-let gridSize = canvas.width / tileCount; // Corregido: se calcula siempre con el tamaño real del canvas
+let gridSize = canvas.width / tileCount;
 let snake = [{ x: 12, y: 12 }];
 let food = { x: 5, y: 5 };
 let velocityX = 0;
@@ -219,6 +368,8 @@ let gameRunning = false;
 let gamePaused = false;
 const directionQueue = [];
 let currentDirection = 'ArrowRight';
+let reviveUsed = false;   // solo una oportunidad por partida
+let showingAd = false;
 
 function openInfoModal() {
     infoModal.style.display = 'flex';
@@ -248,10 +399,10 @@ function showNotification(isSuccess) {
     notificationIcon.style.display = 'none';
     notificationIcon.classList.remove('success', 'error', 'show-animation');
     if (isSuccess) {
-        notificationIcon.innerHTML = '✔';
+        notificationIcon.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
         notificationIcon.classList.add('success');
     } else {
-        notificationIcon.innerHTML = '✖';
+        notificationIcon.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         notificationIcon.classList.add('error');
     }
     notificationIcon.style.display = 'flex';
@@ -264,7 +415,7 @@ function showNotification(isSuccess) {
 }
 
 async function updateSessionUI(userEmail) {
-    if (userEmail && auth.currentUser) {
+    if (userEmail && auth && auth.currentUser) {
         const uid = auth.currentUser.uid;
         const username = await getAliasFromUID(uid);
         currentUser = username;
@@ -279,12 +430,7 @@ async function updateSessionUI(userEmail) {
         mainLoginButton.style.display = 'block';
         mainLogoutButton.style.display = 'none';
     }
-}
-
-if (auth.onAuthStateChanged) {
-    auth.onAuthStateChanged((user) => {
-        updateSessionUI(user ? user.email : null);
-    });
+    updatePendingLabel();
 }
 
 function placeFood() {
@@ -462,7 +608,7 @@ function showCountdown(speed, speedName) {
     startModal.style.display = 'none';
     gameSpeed = speed;
     gameSpeedName = speedName;
-    let count = 3;
+    reviveUsed = false;
     currentDirection = 'ArrowRight';
     velocityX = 1;
     velocityY = 0;
@@ -471,12 +617,17 @@ function showCountdown(speed, speedName) {
     drawGame();
     pauseButton.style.display = 'flex';
     pauseButton.innerHTML = '<i class="fa-solid fa-pause"></i>';
+    runCountdown(() => startGame(gameSpeed));
+}
+
+function runCountdown(onDone) {
+    let count = 3;
     const countdownInterval = setInterval(() => {
         drawCountdown(count);
         count--;
         if (count < 0) {
             clearInterval(countdownInterval);
-            startGame(gameSpeed);
+            onDone();
         }
     }, 1000);
 }
@@ -499,10 +650,84 @@ function gameOver() {
     clearInterval(intervalId);
     pauseButton.style.display = 'none';
     saveHighScore(score);
-    sendRecordToServer(score, gameSpeedName);
+    queueRecord(score, gameSpeedName);
+    retrySync();
     finalScoreValueElement.textContent = score;
     finalHighScoreValueElement.textContent = loadHighScore();
+    reviveMessage.textContent = '';
+    updateReviveButton();
+    if (IS_APP && !reviveUsed) window.AndroidBridge.loadRewarded();
     gameOverModal.style.display = 'flex';
+}
+
+// ---------- Revivir viendo un anuncio (solo en la app) ----------
+function updateReviveButton() {
+    if (!IS_APP || reviveUsed) {
+        reviveBtn.style.display = 'none';
+        return;
+    }
+    const ready = window.AndroidBridge.isRewardedReady();
+    reviveBtn.style.display = 'block';
+    reviveBtn.disabled = !ready || showingAd;
+    reviveBtn.textContent = ready ? 'Revivir (ver anuncio)' : 'Cargando anuncio…';
+}
+
+window.onRewardedReady = function () {
+    updateReviveButton();
+};
+
+window.onRewardedUnavailable = function () {
+    if (!reviveUsed) {
+        reviveBtn.disabled = true;
+        reviveBtn.textContent = 'Anuncio no disponible';
+    }
+};
+
+window.onRewardResult = function (earned) {
+    if (!showingAd) return;
+    showingAd = false;
+    playAgainBtn.disabled = false;
+    if (earned) {
+        revive();
+    } else {
+        reviveMessage.textContent = 'Debes ver el anuncio completo para revivir.';
+        updateReviveButton();
+    }
+};
+
+// Acomoda la serpiente (mismo tamaño) en zigzag, con la cabeza al centro y camino libre.
+function safeSnake(length) {
+    const body = [];
+    for (let x = 12; x >= 0; x--) body.push({ x: x, y: 12 });
+    for (let y = 13; y < tileCount; y++) {
+        for (let i = 0; i < tileCount; i++) {
+            body.push({ x: y % 2 === 1 ? i : tileCount - 1 - i, y: y });
+        }
+    }
+    while (body.length < length) body.push({ ...body[body.length - 1] });
+    return body.slice(0, length);
+}
+
+function revive() {
+    reviveUsed = true;
+    gameOverModal.style.display = 'none';
+    snake = safeSnake(snake.length);
+    currentDirection = 'ArrowRight';
+    velocityX = 1;
+    velocityY = 0;
+    directionQueue.length = 0;
+    if (snake.some(part => part.x === food.x && part.y === food.y)) placeFood();
+    drawGame();
+    pauseButton.style.display = 'flex';
+    pauseButton.innerHTML = '<i class="fa-solid fa-pause"></i>';
+    runCountdown(() => {
+        gameRunning = true;
+        gamePaused = false;
+        directionQueue.length = 0;
+        intervalId = setInterval(gameLoop, gameSpeed);
+        drawGame();
+        if (document.hidden) togglePause();
+    });
 }
 
 function setupResponsiveControls() {
@@ -518,7 +743,7 @@ function setupResponsiveControls() {
         canvas.width = targetSize;
         canvas.height = targetSize;
     }
-    gridSize = canvas.width / tileCount; // Corregido: se recalcula siempre
+    gridSize = canvas.width / tileCount;
     drawGame();
 
     if (showDesktopLayout) {
@@ -622,6 +847,14 @@ document.querySelectorAll('.speed-btn').forEach(button => {
 pauseButton.addEventListener('click', togglePause);
 resumeButton.addEventListener('click', togglePause);
 exitButton.addEventListener('click', exitGame);
+reviveBtn.addEventListener('click', () => {
+    if (showingAd || reviveUsed) return;
+    showingAd = true;
+    reviveBtn.disabled = true;
+    playAgainBtn.disabled = true;
+    reviveMessage.textContent = '';
+    window.AndroidBridge.showRewarded();
+});
 playAgainBtn.addEventListener('click', () => {
     gameOverModal.style.display = 'none';
     pauseButton.style.display = 'none';
@@ -630,16 +863,34 @@ playAgainBtn.addEventListener('click', () => {
 });
 
 document.getElementById('btnClasificatoria').addEventListener('click', () => {
-    window.open(CLASIFICACION_URL, '_blank');
+    if (!navigator.onLine) {
+        alert('Necesitas conexión a internet para ver la clasificación.');
+        return;
+    }
+    if (IS_APP) {
+        window.location.href = 'Records.html?from=game';
+    } else {
+        window.open(CLASIFICACION_URL, '_blank');
+    }
 });
 
 btnInformacion.addEventListener('click', openInfoModal);
 closeInfoBtn.addEventListener('click', closeInfoModal);
 
+window.pauseFromNative = function () {
+    if (gameRunning && !gamePaused) togglePause();
+};
+
 window.addEventListener('DOMContentLoaded', () => {
+    if (IS_APP) {
+        document.querySelectorAll('.web-only').forEach(el => el.style.display = 'none');
+        document.querySelectorAll('.app-only').forEach(el => el.style.display = 'block');
+    }
     loadHighScore();
     setupResponsiveControls();
     drawGame();
+    updatePendingLabel();
+    retrySync();
 });
 
 window.addEventListener('resize', setupResponsiveControls);
