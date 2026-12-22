@@ -638,3 +638,22 @@ body {
 .rank-label { font-size: 11px; font-weight: bold; line-height: 1; }
 #pendingStatus { color: #ffd04a; font-size: 0.85em; margin-bottom: 6px; }
 #pendingStatus:empty { display: none; }
+
+/* Botón de silencio: mismo estilo que el de información, justo debajo */
+#startModal #btnSonido {
+    position: absolute;
+    top: 62px;
+    left: 15px;
+    width: 40px;
+    height: 40px;
+    padding: 0 30px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+#btnSonido svg { flex-shrink: 0; }
+#btnSonido .snd-off, #btnSonido.muted .snd-on { display: none; }
+#btnSonido.muted .snd-off { display: inline; }
+
+/* Botones de la vista de información: mismo ancho que el texto */
+#infoModal .info-btn-action { box-sizing: border-box; }

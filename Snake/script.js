@@ -447,6 +447,7 @@ function placeFood() {
 function updateVelocity() {
     if (directionQueue.length > 0) {
         const nextKey = directionQueue.shift();
+        const previous = currentDirection;
         switch (nextKey) {
             case 'ArrowUp':
                 if (currentDirection !== 'ArrowDown') { velocityX = 0; velocityY = -1; currentDirection = 'ArrowUp'; }
@@ -461,6 +462,7 @@ function updateVelocity() {
                 if (currentDirection !== 'ArrowLeft') { velocityX = 1; velocityY = 0; currentDirection = 'ArrowRight'; }
                 break;
         }
+        if (currentDirection !== previous) SnakeAudio.turn();
     }
 }
 
@@ -605,6 +607,7 @@ function drawCountdown(count) {
 }
 
 function showCountdown(speed, speedName) {
+    SnakeAudio.start();
     startModal.style.display = 'none';
     gameSpeed = speed;
     gameSpeedName = speedName;
@@ -877,7 +880,24 @@ document.getElementById('btnClasificatoria').addEventListener('click', () => {
 btnInformacion.addEventListener('click', openInfoModal);
 closeInfoBtn.addEventListener('click', closeInfoModal);
 
+const btnSonido = document.getElementById('btnSonido');
+function updateSoundButton() {
+    const muted = SnakeAudio.isMuted();
+    btnSonido.classList.toggle('muted', muted);
+    btnSonido.setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar sonido');
+}
+btnSonido.addEventListener('click', () => { SnakeAudio.toggleMute(); updateSoundButton(); });
+updateSoundButton();
+
+// Botones del menú de inicio (los de velocidad ya suenan al empezar la partida).
+startModal.querySelectorAll('button:not(.speed-btn)').forEach(b => b.addEventListener('click', SnakeAudio.click));
+
+window.resumeFromNative = function () {
+    SnakeAudio.resume();
+};
+
 window.pauseFromNative = function () {
+    SnakeAudio.pause();
     if (gameRunning && !gamePaused) togglePause();
 };
 
@@ -894,3 +914,13 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 window.addEventListener('resize', setupResponsiveControls);
+
+// ---------- Abrir la app; si no está instalada, ir a Play Store ----------
+const APP_PACKAGE = 'com.bikot.snake';
+const btnAbrirApp = document.getElementById('btnAbrirApp');
+if (btnAbrirApp && /Android/i.test(navigator.userAgent)) {
+    const tienda = 'https://play.google.com/store/apps/details?id=' + APP_PACKAGE;
+    btnAbrirApp.href = 'intent://abrir#Intent;scheme=bikotsnake;package=' + APP_PACKAGE +
+        ';S.browser_fallback_url=' + encodeURIComponent(tienda) + ';end';
+    btnAbrirApp.removeAttribute('target');
+}
