@@ -8,6 +8,9 @@
     <link rel="apple-touch-icon" href="snake.png">
     <link rel="shortcut icon" href="snake.png">
     <link rel="stylesheet" href="style.css"> 
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
@@ -31,18 +34,9 @@
             <button id="btnInformacion">
                 <i class="fa-solid fa-circle-info buton-info"></i>
             </button>
-            <button id="btnSonido" type="button">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M11 5 6 9H3v6h3l5 4z" fill="#fff"/>
-                    <path class="snd-on" d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>
-                    <path class="snd-off" d="m16 9 6 6m0-6-6 6"/>
-                </svg>
-            </button>
-            <button id="btnClasificatoria" type="button" aria-label="Clasificación">
-                <span class="rank-trophy">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v2h3v3a4 4 0 0 1-4.2 4A6 6 0 0 1 13 14.9V18h3v3H8v-3h3v-3.100A6 6 0 0 1 7.200 12 4 4 0 0 1 3 8V5h3V3zm0 4H5v1a2 2 0 0 0 1 1.700V7zm12 0v2.700A2 2 0 0 0 19 8V7h-1z"/></svg>
-                </span>
-                <span class="rank-label">Ranking</span>
+            <button id="btnClasificatoria">
+                <span class="emoji">🏆</span>
+                <span class="text">Clasificación</span>
             </button>
             <h2>Snake</h2> 
             <h2>(disfruta)</h2>
@@ -52,7 +46,6 @@
             <button class="speed-btn" data-speed="60" data-name="Rápido (Difícil)">Rápido (Difícil)</button>
             <hr style="width: 100%; margin: 20px 0; border-top: 1px solid #555;">
             <p style="margin-top: 10px; font-size: 0.9em; color: var(--color-naranja-claro);"><span id="sessionStatus">Sesión: No iniciada</span></p>
-            <div id="pendingStatus"></div>
             <button onclick="openAuthModal()" id="mainLoginButton" style="background-color: #007bff; color: white; padding: 10px 20px; display: block;">
                 Iniciar Sesión
             </button>
@@ -80,8 +73,6 @@
             <h2>¡Game Over!</h2>
             <div class="modal-score">Puntuación Final: <span id="finalScoreValue">0</span></div>
             <div class="modal-score" style="margin-top: -20px; color: var(--color-naranja-principal);">Mejor Puntaje Local: <span id="finalHighScoreValue">0</span></div>
-            <button id="reviveBtn" type="button" style="display: none;"></button>
-            <div id="reviveMessage"></div>
             <button id="playAgainBtn">
                 <div class="play-icon"></div>
             </button>
@@ -105,15 +96,15 @@
             <p>Bienvenido. Este es el clásico juego de la Serpiente (Snake), diseñado para ser fácil y divertido de jugarlo.</p>
             <p>El objetivo es comer la comida (las bolitas) que te hace crecer y obtener el puntaje más alto.</p>
             <hr style='width: 100%; margin: 15px 0; border-top: 1px solid var(--color-naranja-principal); opacity: 0.3;'>
-            <p class="small-text">Al descargar la app e instalarla y/o jugar los juegos en línea estarás aceptando los: <a href="https://bikotworl.com/%C2%A9" target="_blank" class="eula-link"> Acuerdos de Licencia (EULA)</a></p>
-            <div class="web-only" style="width:100%">
-            <p>Juega también en tu teléfono con la app de Snake.</p>
-            <a href='https://play.google.com/store/apps/details?id=com.bikot.snake' class='info-btn-action' id='btnAbrirApp' target="_blank" rel="noopener">
-                <i class='fa-brands fa-google-play'></i> Abrir en la app
+            <p class="small-text">Al descargar el apk e instalarlo y/o jugar los juegos en línea estarás aceptando los: <a href="https://bikotworl.com/%C2%A9" target="_blank" class="eula-link"> Acuerdos de Licencia (EULA)</a></p>
+            <p>Si estás en la <b>web</b>, puedes descargar el APK. <b>Nota:</b> La descarga será inmediata.</p>
+            <a href='https://game.bikotworl.com/Snake/Descarga/index.html' class='info-btn-action' download>
+                <i class='fa-brands fa-android'></i> Descargar APK
             </a>
-            <a href='cuenta.html' class='info-btn-action'><i class='fa-solid fa-user-gear'></i> Mi cuenta y datos</a>
-            </div>
-            <p class="app-only" style="display:none">Estás usando la <b>app</b>: inicia sesión con Google y tus récords se guardarán en la clasificación global.</p>
+            <p>Si estás en la <b>app APK</b>, puedes jugarlo en la web. <b>Nota:</b> En la vercion Apk no se puede registrar los récords en la tabla clasificatoria.</p>
+            <a href='https://game.bikotworl.com/Snake/index.html' class='info-btn-action' target="_blank">
+                <i class='fa-solid fa-globe'></i> Jugar en la Web
+            </a>
             <hr style='width: 100%; margin: 15px 0; border-top: 1px solid var(--color-naranja-principal); opacity: 0.3;'>
             <p>Puedes descubrir más juegos y contenido aquí:</p>
         <a href='https://bikotworl.com/Web/' class='info-btn-action' target="_blank">
@@ -126,7 +117,6 @@
             </div>
         </div>
     </div>
-    <script src="audio.js"></script>
     <script src="script.js"></script> 
 </body>
 </html>
